@@ -1,0 +1,58 @@
+# ========================================
+# Node.js - NÃO ENVIAR
+# ========================================
+node_modules/
+npm-debug.log
+yarn-debug.log
+yarn-error.log
+package-lock.json
+yarn.lock
+
+# ========================================
+# Arquivos do sistema - NÃO ENVIAR
+# ========================================
+.DS_Store          # Mac
+Thumbs.db          # Windows
+desktop.ini        # Windows
+
+# ========================================
+# Arquivos de ambiente - NÃO ENVIAR
+# ========================================
+.env
+.env.local
+.env.production
+
+# ========================================
+# Arquivos temporários - NÃO ENVIAR
+# ========================================
+*.log
+*.tmp
+*.temp
+*.cache
+
+# ========================================
+# IDE e editores - NÃO ENVIAR
+# ========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ========================================
+# Pastas de build - NÃO ENVIAR
+# ========================================
+dist/
+build/
+out/
+*.min.js
+*.min.css
+
+# ========================================
+# Outros - NÃO ENVIAR
+# ========================================
+*.zip
+*.rar
+*.7z
+coverage/
+.nyc_output/

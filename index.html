@@ -1,0 +1,1800 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>SickyZL - Compartilhamento de Tela</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- Socket.io Client -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+
+    <style>
+        /* ========================================
+           RESET E BASE
+        ======================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100%;
+            background: #09090d;
+            font-family: "Inter", Arial, sans-serif;
+            color: #f5f5f7;
+            overflow-x: hidden;
+        }
+
+        /* ========================================
+           APP LAYOUT
+        ======================================== */
+        .app {
+            display: flex;
+            min-height: 100vh;
+            background: radial-gradient(circle at 75% 10%, rgba(99, 75, 220, 0.06), transparent 30%), #09090d;
+        }
+
+        /* ========================================
+           SIDEBAR
+        ======================================== */
+        .sidebar {
+            position: fixed;
+            z-index: 100;
+            top: 0;
+            left: 0;
+            width: 260px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 0 18px;
+            background: #0d0d12;
+            border-right: 1px solid #22222a;
+            transition: transform 0.3s ease;
+            overflow-y: auto;
+        }
+
+        .sidebar-top {
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .logo {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.8px;
+        }
+        .logo span { color: #917fff; }
+
+        .close-menu {
+            display: none;
+            background: transparent;
+            border: 0;
+            color: #aaa;
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        .sidebar nav {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex: 1;
+        }
+
+        .nav-item {
+            width: 100%;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 0 16px;
+            color: #898994;
+            font-size: 13px;
+            font-weight: 500;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .nav-item:hover { background: #15151c; color: #d8d8df; }
+        .nav-item.active {
+            color: #f0efff;
+            background: linear-gradient(90deg, rgba(99, 78, 221, 0.2), rgba(99, 78, 221, 0.05));
+            border-color: rgba(122, 101, 255, 0.35);
+        }
+        .nav-item span { font-size: 16px; width: 20px; }
+
+        .sidebar-bottom {
+            padding: 16px 0 20px;
+            border-top: 1px solid #1a1a22;
+            flex-shrink: 0;
+        }
+
+        .discord-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            background: #121217;
+            border: 1px solid #292932;
+            border-radius: 12px;
+        }
+        .discord-logo {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(117, 91, 255, 0.1);
+            border-radius: 8px;
+            color: #a492ff;
+            font-size: 16px;
+        }
+        .discord-box strong { font-size: 11px; display: block; color: #e9e9ef; }
+        .discord-box p { font-size: 9px; color: #777782; margin: 0; }
+
+        .sidebar-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 14px;
+            font-size: 10px;
+            color: #6e6e78;
+        }
+        .sidebar-status .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #555560;
+        }
+        .sidebar-status .dot.online { background: #7d6aff; box-shadow: 0 0 8px rgba(125, 106, 255, 0.3); }
+
+        /* ========================================
+           CONTENT
+        ======================================== */
+        .content {
+            width: calc(100% - 260px);
+            margin-left: 260px;
+            padding: 20px 30px 70px;
+            min-height: 100vh;
+        }
+
+        .mobile-menu {
+            display: none;
+            position: fixed;
+            z-index: 50;
+            top: 12px;
+            left: 12px;
+            width: 44px;
+            height: 44px;
+            align-items: center;
+            justify-content: center;
+            background: #15151c;
+            border: 1px solid #2a2a34;
+            border-radius: 10px;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .mobile-overlay {
+            display: none;
+            position: fixed;
+            z-index: 90;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+        }
+
+        /* ========================================
+           HEADER
+        ======================================== */
+        .top-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #1b1b22;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .top-header .eyebrow {
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            color: #777782;
+            margin: 0 0 4px;
+        }
+        .top-header h1 {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            margin: 0;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: #131318;
+            border: 1px solid #292932;
+            border-radius: 999px;
+            font-size: 8px;
+            font-weight: 800;
+            color: #73737e;
+        }
+        .status-indicator .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #555560;
+        }
+        .status-indicator.online { color: #b9aeff; border-color: rgba(130, 108, 255, 0.35); }
+        .status-indicator.online .dot { background: #826cff; box-shadow: 0 0 10px rgba(130, 108, 255, 0.8); }
+
+        .profile-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 8px 4px 4px;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+            color: white;
+        }
+        .profile-btn:hover { background: #16161d; border-color: #292932; }
+        .profile-btn .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8b79ff, #5741c7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .profile-btn .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .profile-btn .info { display: none; }
+        .profile-btn .info strong { font-size: 11px; display: block; color: #e9e9ef; }
+        .profile-btn .info span { font-size: 8px; color: #777782; }
+
+        /* ========================================
+           BOTÕES
+        ======================================== */
+        .btn-primary, .btn-secondary, .btn-danger {
+            min-height: 44px;
+            padding: 0 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #806cff, #5c44d7);
+            color: white;
+            box-shadow: 0 8px 20px rgba(95, 70, 225, 0.2);
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(95, 70, 225, 0.35); }
+        .btn-secondary {
+            background: #15151b;
+            color: #d4d4da;
+            border: 1px solid #303039;
+        }
+        .btn-secondary:hover { background: #1d1d25; color: white; }
+        .btn-danger {
+            background: rgba(220, 70, 90, 0.08);
+            color: #ffb4bd;
+            border: 1px solid rgba(220, 70, 90, 0.22);
+        }
+        .btn-danger:hover { background: rgba(220, 70, 90, 0.14); }
+        .btn-full { width: 100%; }
+
+        /* ========================================
+           HERO
+        ======================================== */
+        .hero {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            padding: 40px 0 30px;
+            align-items: center;
+        }
+        .hero-content .badge {
+            display: inline-block;
+            padding: 5px 12px;
+            background: rgba(118, 91, 255, 0.1);
+            border: 1px solid rgba(118, 91, 255, 0.3);
+            border-radius: 999px;
+            font-size: 8px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            color: #a493ff;
+        }
+        .hero-content h2 {
+            font-family: "Space Grotesk", sans-serif;
+            font-size: clamp(28px, 4vw, 48px);
+            font-weight: 700;
+            line-height: 1.1;
+            margin: 16px 0 14px;
+            letter-spacing: -1.5px;
+        }
+        .hero-content h2 span { color: #8e7cff; }
+        .hero-content p {
+            color: #85858f;
+            font-size: 14px;
+            line-height: 1.7;
+            margin-bottom: 20px;
+        }
+        .hero-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+
+        .preview-card {
+            background: linear-gradient(145deg, #15151c, #0e0e13);
+            border: 1px solid #2a2a33;
+            border-radius: 20px;
+            padding: 40px 20px;
+            text-align: center;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .preview-card .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+        .preview-card h3 { font-size: 16px; color: #eeeeF3; margin-bottom: 6px; }
+        .preview-card p { font-size: 12px; color: #777782; }
+
+        /* ========================================
+           STREAMS GRID
+        ======================================== */
+        .section-title {
+            color: #00d4ff;
+            font-size: 18px;
+            margin: 30px 0 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .streams-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 16px;
+        }
+
+        .stream-card {
+            background: rgba(18, 26, 45, 0.85);
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: 0.25s;
+            cursor: pointer;
+        }
+        .stream-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(0, 212, 255, 0.2);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+        }
+        .stream-card .preview {
+            height: 120px;
+            background: #0a0f1a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            color: #445;
+            position: relative;
+        }
+        .stream-card .preview .live-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: #ff1744;
+            color: white;
+            font-size: 8px;
+            font-weight: 800;
+            padding: 3px 10px;
+            border-radius: 20px;
+            animation: pulse-badge 1.5s infinite;
+        }
+        @keyframes pulse-badge {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .stream-card .info { padding: 14px 16px; }
+        .stream-card .info .user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+        .stream-card .info .user .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8b79ff, #5741c7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .stream-card .info .user .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .stream-card .info h4 { color: #00d4ff; font-size: 15px; }
+        .stream-card .info p { color: #889; font-size: 12px; }
+
+        .empty-state {
+            grid-column: 1/-1;
+            text-align: center;
+            padding: 40px;
+            color: #555;
+        }
+        .empty-state .icon { font-size: 40px; display: block; margin-bottom: 12px; }
+        .empty-state p { font-size: 13px; color: #444; }
+
+        /* ========================================
+           STREAM LAYOUT
+        ======================================== */
+        .stream-layout {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 20px;
+            padding-top: 20px;
+        }
+        .stream-preview {
+            background: #08080b;
+            border: 1px solid #292932;
+            border-radius: 16px;
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .stream-preview video {
+            width: 100%;
+            height: 100%;
+            max-height: 500px;
+            object-fit: contain;
+        }
+        .stream-preview .no-stream { color: #777782; font-size: 13px; }
+
+        .stream-panel {
+            background: #121217;
+            border: 1px solid #292932;
+            border-radius: 16px;
+            padding: 20px;
+        }
+        .stream-panel .live-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: #9d8cff;
+        }
+        .stream-panel .live-label .dot {
+            width: 7px;
+            height: 7px;
+            background: #8c77ff;
+            border-radius: 50%;
+            box-shadow: 0 0 12px rgba(140, 119, 255, 0.7);
+        }
+        .stream-panel h2 { font-size: 18px; margin: 12px 0 16px; }
+        .stream-stat {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #22222a;
+            font-size: 11px;
+        }
+        .stream-stat span { color: #777782; font-weight: 800; }
+        .stream-stat strong { color: #dadae1; }
+
+        .room-box {
+            background: #0b0b10;
+            border: 1px solid #25252e;
+            border-radius: 10px;
+            padding: 12px;
+            margin: 16px 0;
+        }
+        .room-box p { font-size: 8px; font-weight: 800; color: #6e6e78; letter-spacing: 1px; margin-bottom: 4px; }
+        .room-box strong { color: #b8abff; font-size: 14px; letter-spacing: 0.5px; }
+
+        /* ========================================
+           CHAT
+        ======================================== */
+        .chat-section {
+            margin-top: 20px;
+            background: #121217;
+            border: 1px solid #292932;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        .chat-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #292932;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .chat-header h4 { font-size: 13px; color: #e9e9ef; }
+        .chat-header .count { font-size: 11px; color: #777782; }
+
+        .chat-messages {
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .chat-messages .msg {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .chat-messages .msg .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8b79ff, #5741c7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 700;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+        .chat-messages .msg .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .chat-messages .msg .content {
+            background: rgba(255, 255, 255, 0.04);
+            padding: 6px 12px;
+            border-radius: 8px;
+            max-width: 85%;
+        }
+        .chat-messages .msg .content .name {
+            font-size: 10px;
+            font-weight: 700;
+            color: #a493ff;
+        }
+        .chat-messages .msg .content .text {
+            font-size: 12px;
+            color: #e4e6eb;
+            word-wrap: break-word;
+        }
+        .chat-messages .msg.self { flex-direction: row-reverse; }
+        .chat-messages .msg.self .content { background: rgba(106, 85, 240, 0.15); }
+        .chat-messages .msg.self .content .name { color: #7d6aff; }
+
+        .chat-input {
+            display: flex;
+            gap: 8px;
+            padding: 10px 16px 14px;
+            border-top: 1px solid #292932;
+        }
+        .chat-input input {
+            flex: 1;
+            padding: 8px 14px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid #2c2c35;
+            border-radius: 8px;
+            color: #e4e6eb;
+            font-size: 13px;
+            outline: none;
+            min-width: 0;
+        }
+        .chat-input input:focus { border-color: #735cff; }
+        .chat-input input::placeholder { color: #555; }
+        .chat-input button {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #806cff, #5c44d7);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 700;
+            font-size: 11px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .chat-input button:hover { opacity: 0.9; }
+
+        /* ========================================
+           MODAL PERFIL
+        ======================================== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            z-index: 9999;
+            inset: 0;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(5, 5, 8, 0.78);
+            backdrop-filter: blur(12px);
+        }
+        .modal-overlay.active { display: flex; }
+
+        .modal-box {
+            background: linear-gradient(145deg, #1b1b24, #111116);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 20px;
+            padding: 28px;
+            max-width: 440px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            color: #f7f7fb;
+        }
+        .modal-close {
+            float: right;
+            background: transparent;
+            border: none;
+            color: #96969f;
+            font-size: 24px;
+            cursor: pointer;
+        }
+        .modal-close:hover { color: white; }
+
+        .modal-avatar-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 12px 0 24px;
+        }
+        .modal-avatar-picker {
+            width: 96px;
+            height: 96px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #806cff, #5841c8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            font-weight: 700;
+            cursor: pointer;
+            overflow: hidden;
+            border: 3px solid rgba(150, 133, 255, 0.9);
+            position: relative;
+        }
+        .modal-avatar-picker img { width: 100%; height: 100%; object-fit: cover; }
+        .modal-avatar-picker .hover {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.65);
+            opacity: 0;
+            transition: 0.2s;
+            font-size: 9px;
+            font-weight: 800;
+            color: white;
+        }
+        .modal-avatar-picker:hover .hover { opacity: 1; }
+
+        .modal-field { margin-bottom: 18px; }
+        .modal-field label {
+            display: block;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: #8e8e98;
+            margin-bottom: 6px;
+        }
+        .modal-field input {
+            width: 100%;
+            padding: 10px 14px;
+            background: #0b0b10;
+            border: 1px solid #2c2c35;
+            border-radius: 8px;
+            color: #f5f5fa;
+            font-size: 14px;
+            outline: none;
+        }
+        .modal-field input:focus { border-color: #735cff; }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .modal-actions button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 800;
+            font-size: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .modal-actions .cancel {
+            background: #17171d;
+            color: #c5c5cc;
+            border: 1px solid #303039;
+        }
+        .modal-actions .save {
+            background: linear-gradient(135deg, #806cff, #5b45d4);
+            color: white;
+        }
+
+        /* ========================================
+           RESPONSIVE
+        ======================================== */
+        @media (max-width: 1024px) {
+            .hero { grid-template-columns: 1fr; gap: 24px; }
+            .stream-layout { grid-template-columns: 1fr; }
+            .stream-preview { min-height: 300px; }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+                width: 280px;
+            }
+            .sidebar.mobile-open { transform: translateX(0); }
+            .content {
+                width: 100%;
+                margin-left: 0;
+                padding: 70px 16px 40px;
+            }
+            .mobile-menu { display: flex; }
+            .close-menu { display: flex; }
+            .mobile-overlay.show { display: block; }
+
+            .top-header { flex-direction: column; align-items: flex-start; }
+            .top-header h1 { font-size: 20px; }
+            .header-actions { width: 100%; justify-content: flex-end; }
+
+            .profile-btn .info { display: block; }
+
+            .streams-grid { grid-template-columns: 1fr; }
+
+            .chat-messages { max-height: 150px; }
+            .chat-input input { font-size: 14px; }
+
+            .stream-panel h2 { font-size: 16px; }
+
+            .hero-content h2 { font-size: 28px; }
+            .hero-buttons .btn { width: 100%; }
+        }
+
+        @media (max-width: 480px) {
+            .content { padding: 65px 12px 30px; }
+            .modal-box { padding: 20px; }
+            .stream-preview { min-height: 220px; }
+            .stream-panel { padding: 14px; }
+            .chat-header h4 { font-size: 12px; }
+        }
+
+        /* ========================================
+           SCROLLBAR
+        ======================================== */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #00d4ff; border-radius: 10px; }
+
+        .page-section { display: none; animation: fadeIn 0.3s ease; }
+        .page-section.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ========================================
+           WATCH OVERLAY
+        ======================================== */
+        .watch-overlay {
+            display: none;
+            position: fixed;
+            z-index: 9998;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.95);
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .watch-overlay.active { display: flex; }
+
+        .watch-box {
+            background: #0a0e17;
+            border-radius: 16px;
+            max-width: 900px;
+            width: 100%;
+            border: 2px solid #00d4ff;
+            overflow: hidden;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .watch-box .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .watch-box .header .info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .watch-box .header .info .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8b79ff, #5741c7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .watch-box .header .info .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .watch-box .header .info .name { color: #f5f5f7; font-weight: 600; font-size: 14px; }
+        .watch-box .header .info .status {
+            color: #ff1744;
+            font-size: 10px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .watch-box .header .close {
+            background: rgba(255, 255, 255, 0.05);
+            border: none;
+            color: #aaa;
+            font-size: 20px;
+            padding: 4px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .watch-box .header .close:hover { background: rgba(255, 23, 68, 0.2); color: #ff1744; }
+
+        .watch-box .video {
+            background: #000;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+        }
+        .watch-box .video video {
+            width: 100%;
+            max-height: 500px;
+            object-fit: contain;
+        }
+        .watch-box .video .placeholder {
+            text-align: center;
+            color: #555;
+        }
+        .watch-box .video .placeholder .icon { font-size: 48px; display: block; margin-bottom: 10px; }
+
+        .watch-box .footer {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 16px;
+            background: rgba(0, 0, 0, 0.2);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 12px;
+            color: #888;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== APP ===== -->
+    <div class="app">
+
+        <!-- ===== SIDEBAR ===== -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-top">
+                <div class="logo"><span>Sicky</span>ZL</div>
+                <button class="close-menu" onclick="toggleMenu()">✕</button>
+            </div>
+
+            <nav>
+                <button class="nav-item active" data-page="home" onclick="navigateTo('home')">
+                    <span>⌂</span> Início
+                </button>
+                <button class="nav-item" data-page="stream" onclick="handleStreamNav()">
+                    <span>◉</span> Transmitir
+                </button>
+                <button class="nav-item" data-page="rooms" onclick="navigateTo('rooms')">
+                    <span>▣</span> Salas
+                </button>
+                <button class="nav-item" data-page="settings" onclick="navigateTo('settings')">
+                    <span>⚙</span> Configurações
+                </button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="discord-box">
+                    <div class="discord-logo">◈</div>
+                    <div>
+                        <strong>SickyZL</strong>
+                        <p id="serverStatus">Conectando...</p>
+                    </div>
+                </div>
+                <div class="sidebar-status">
+                    <span class="dot" id="statusDot"></span>
+                    <span id="statusText">Pronto</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ===== OVERLAY MOBILE ===== -->
+        <div class="mobile-overlay" id="mobileOverlay" onclick="toggleMenu()"></div>
+
+        <!-- ===== CONTENT ===== -->
+        <main class="content" id="content">
+
+            <!-- ===== MOBILE MENU ===== -->
+            <button class="mobile-menu" onclick="toggleMenu()">☰</button>
+
+            <!-- ===== HOME ===== -->
+            <div id="page-home" class="page-section active">
+                <header class="top-header">
+                    <div>
+                        <p class="eyebrow">BEM-VINDO AO</p>
+                        <h1>SickyZL</h1>
+                    </div>
+                    <div class="header-actions">
+                        <div class="status-indicator" id="statusIndicator">
+                            <span class="dot"></span> OFFLINE
+                        </div>
+                        <button class="profile-btn" onclick="openProfileModal()">
+                            <div class="avatar" id="headerAvatar">?</div>
+                            <div class="info">
+                                <strong id="headerName">Usuário</strong>
+                                <span>Ver perfil</span>
+                            </div>
+                        </button>
+                    </div>
+                </header>
+
+                <div class="hero">
+                    <div class="hero-content">
+                        <span class="badge">✦ AO VIVO</span>
+                        <h2>Compartilhe <span>sua tela</span> em tempo real</h2>
+                        <p>Transmita sua tela para qualquer pessoa com baixa latência. Crie salas, convide amigos e assista streams ao vivo.</p>
+                        <div class="hero-buttons">
+                            <button class="btn-primary" onclick="handleStreamNav()">▶ Iniciar Transmissão</button>
+                            <button class="btn-secondary" onclick="navigateTo('rooms')">▣ Ver Salas</button>
+                        </div>
+                    </div>
+                    <div class="preview-card">
+                        <div class="icon">🖥️</div>
+                        <h3>Pronto para transmitir?</h3>
+                        <p>Clique em "Iniciar Transmissão" e compartilhe sua tela com o mundo.</p>
+                    </div>
+                </div>
+
+                <h3 class="section-title">📺 Transmissões ao vivo</h3>
+                <div class="streams-grid" id="streamsGrid">
+                    <div class="empty-state">
+                        <span class="icon">📡</span>
+                        <p>Nenhuma transmissão ativa no momento.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== STREAM ===== -->
+            <div id="page-stream" class="page-section">
+                <header class="top-header">
+                    <div>
+                        <p class="eyebrow">AO VIVO</p>
+                        <h1 id="streamTitle">Transmitir</h1>
+                    </div>
+                    <div class="header-actions">
+                        <button class="btn-danger" id="stopStreamBtn" onclick="stopStream()" style="display:none;">⏹ Encerrar</button>
+                    </div>
+                </header>
+
+                <div class="stream-layout">
+                    <div class="stream-preview" id="streamPreview">
+                        <video id="localVideo" autoplay muted playsinline></video>
+                        <div class="no-stream" id="noStreamPlaceholder">📺 Nenhuma transmissão ativa</div>
+                    </div>
+                    <div class="stream-panel">
+                        <div class="live-label">
+                            <span class="dot"></span> AO VIVO
+                        </div>
+                        <h2 id="streamerNameDisplay">Seu Stream</h2>
+                        <div class="stream-stat">
+                            <span>👥 Espectadores</span>
+                            <strong id="viewerCount">0</strong>
+                        </div>
+                        <div class="stream-stat">
+                            <span>📹 Qualidade</span>
+                            <strong id="fpsDisplay">60 FPS</strong>
+                        </div>
+                        <div class="room-box">
+                            <p>🔑 Código da sala</p>
+                            <strong id="roomCodeDisplay">---</strong>
+                        </div>
+                        <button class="btn-primary btn-full" id="startStreamBtn" onclick="startStream()">
+                            🎬 Iniciar Transmissão
+                        </button>
+                        <button class="btn-secondary btn-full" id="copyRoomBtn" onclick="copyRoomCode()" style="margin-top:8px;display:none;">
+                            📋 Copiar código
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ===== CHAT ===== -->
+                <div class="chat-section" id="chatSection">
+                    <div class="chat-header">
+                        <h4>💬 Chat ao vivo</h4>
+                        <span class="count" id="chatCount">0 mensagens</span>
+                    </div>
+                    <div class="chat-messages" id="chatMessages">
+                        <div class="msg">
+                            <div class="content">
+                                <div class="name">Sistema</div>
+                                <div class="text">Conecte-se a uma sala para começar a conversar.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chat-input">
+                        <input type="text" id="chatInput" placeholder="Digite uma mensagem..." onkeydown="if(event.key==='Enter') sendMessage()">
+                        <button onclick="sendMessage()">Enviar</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== ROOMS ===== -->
+            <div id="page-rooms" class="page-section">
+                <header class="top-header">
+                    <div>
+                        <p class="eyebrow">EXPLORAR</p>
+                        <h1>Salas ao vivo</h1>
+                    </div>
+                    <div>
+                        <button class="btn-primary" onclick="navigateTo('stream')">+ Criar Sala</button>
+                    </div>
+                </header>
+
+                <div class="streams-grid" id="roomsGrid">
+                    <div class="empty-state">
+                        <span class="icon">🔍</span>
+                        <p>Nenhuma sala ativa. Crie uma e compartilhe!</p>
+                    </div>
+                </div>
+
+                <!-- ===== JOIN ROOM FORM ===== -->
+                <div style="margin-top:30px;background:#121217;border:1px solid #292932;border-radius:16px;padding:24px;">
+                    <h3 style="margin-bottom:12px;font-size:16px;">🔑 Entrar em uma sala</h3>
+                    <div style="display:flex;flex-wrap:wrap;gap:12px;">
+                        <input type="text" id="joinRoomInput" placeholder="Código da sala" style="flex:1;min-width:160px;padding:10px 14px;background:#0b0b10;border:1px solid #2c2c35;border-radius:8px;color:white;font-size:14px;outline:none;">
+                        <input type="password" id="joinPasswordInput" placeholder="Senha (opcional)" style="flex:1;min-width:120px;padding:10px 14px;background:#0b0b10;border:1px solid #2c2c35;border-radius:8px;color:white;font-size:14px;outline:none;">
+                        <button class="btn-primary" onclick="joinRoom()">▶ Entrar</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== SETTINGS ===== -->
+            <div id="page-settings" class="page-section">
+                <header class="top-header">
+                    <div>
+                        <p class="eyebrow">CONFIGURAÇÕES</p>
+                        <h1>Preferências</h1>
+                    </div>
+                </header>
+
+                <div style="max-width:600px;margin-top:30px;">
+                    <div style="background:#121217;border:1px solid #292932;border-radius:16px;padding:24px;">
+                        <div class="modal-field">
+                            <label>🖼️ Nome de usuário</label>
+                            <input type="text" id="settingsName" placeholder="Seu nome">
+                        </div>
+                        <div class="modal-field">
+                            <label>📹 FPS da transmissão</label>
+                            <select id="settingsFps" style="width:100%;padding:10px 14px;background:#0b0b10;border:1px solid #2c2c35;border-radius:8px;color:white;font-size:14px;outline:none;">
+                                <option value="30">30 FPS</option>
+                                <option value="60" selected>60 FPS</option>
+                                <option value="120">120 FPS</option>
+                            </select>
+                        </div>
+                        <button class="btn-primary" onclick="saveSettings()" style="width:100%;">💾 Salvar configurações</button>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- ===== MODAL PERFIL ===== -->
+    <div class="modal-overlay" id="profileModal">
+        <div class="modal-box">
+            <button class="modal-close" onclick="closeProfileModal()">✕</button>
+            <div class="modal-avatar-section">
+                <div class="modal-avatar-picker" id="modalAvatarPicker" onclick="document.getElementById('avatarInput').click()">
+                    <span id="modalAvatarText">?</span>
+                    <div class="hover">📷 Editar</div>
+                </div>
+                <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="uploadAvatar(event)">
+            </div>
+            <div class="modal-field">
+                <label>👤 Nome</label>
+                <input type="text" id="modalName" placeholder="Seu nome">
+            </div>
+            <div class="modal-actions">
+                <button class="cancel" onclick="closeProfileModal()">Cancelar</button>
+                <button class="save" onclick="saveProfile()">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== WATCH OVERLAY ===== -->
+    <div class="watch-overlay" id="watchOverlay">
+        <div class="watch-box">
+            <div class="header">
+                <div class="info">
+                    <div class="avatar" id="watchAvatar">?</div>
+                    <span class="name" id="watchName">Streamer</span>
+                    <span class="status">● AO VIVO</span>
+                </div>
+                <button class="close" onclick="closeWatch()">✕</button>
+            </div>
+            <div class="video">
+                <video id="remoteVideo" autoplay playsinline></video>
+                <div class="placeholder" id="watchPlaceholder">
+                    <span class="icon">📡</span>
+                    <p>Aguardando streamer...</p>
+                </div>
+            </div>
+            <div class="footer">
+                <span id="watchViewers">👥 0 espectadores</span>
+                <span id="watchRoom">🔑 Sala: ---</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        //  CONFIGURAÇÃO
+        // ============================================================
+        const CONFIG = {
+            serverUrl: window.location.hostname === 'localhost' ? 'http://localhost:3000' : window.location.origin,
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        // ============================================================
+        //  ESTADO
+        // ============================================================
+        let socket = null;
+        let currentRoom = null;
+        let isStreamer = false;
+        let localStream = null;
+        let peerConnection = null;
+        let userProfile = {
+            name: 'Usuário',
+            avatar: null
+        };
+        let chatMessages = [];
+
+        // ============================================================
+        //  INICIALIZAÇÃO
+        // ============================================================
+        function init() {
+            loadProfile();
+            connectSocket();
+            updateUI();
+            loadRooms();
+            setInterval(loadRooms, 10000);
+        }
+
+        // ============================================================
+        //  PERFIL
+        // ============================================================
+        function loadProfile() {
+            const saved = localStorage.getItem('sickyzl_profile');
+            if (saved) {
+                try {
+                    userProfile = JSON.parse(saved);
+                } catch (e) {}
+            }
+            updateProfileUI();
+        }
+
+        function saveProfile() {
+            const name = document.getElementById('modalName').value.trim() || 'Usuário';
+            userProfile.name = name;
+            localStorage.setItem('sickyzl_profile', JSON.stringify(userProfile));
+            updateProfileUI();
+            closeProfileModal();
+            showToast('Perfil atualizado!');
+        }
+
+        function updateProfileUI() {
+            const avatarEl = document.getElementById('headerAvatar');
+            const nameEl = document.getElementById('headerName');
+            const modalAvatarText = document.getElementById('modalAvatarText');
+            const modalName = document.getElementById('modalName');
+
+            nameEl.textContent = userProfile.name;
+            modalName.value = userProfile.name;
+
+            if (userProfile.avatar) {
+                avatarEl.innerHTML = `<img src="${userProfile.avatar}" alt="Avatar">`;
+                modalAvatarText.innerHTML = `<img src="${userProfile.avatar}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;">`;
+            } else {
+                const initial = userProfile.name.charAt(0).toUpperCase() || '?';
+                avatarEl.textContent = initial;
+                modalAvatarText.textContent = initial;
+            }
+
+            document.getElementById('settingsName').value = userProfile.name;
+        }
+
+        function uploadAvatar(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                userProfile.avatar = e.target.result;
+                localStorage.setItem('sickyzl_profile', JSON.stringify(userProfile));
+                updateProfileUI();
+                showToast('Avatar atualizado!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function openProfileModal() {
+            document.getElementById('profileModal').classList.add('active');
+            document.getElementById('modalName').value = userProfile.name;
+            updateProfileUI();
+        }
+
+        function closeProfileModal() {
+            document.getElementById('profileModal').classList.remove('active');
+        }
+
+        // ============================================================
+        //  SOCKET
+        // ============================================================
+        function connectSocket() {
+            if (socket) return;
+
+            socket = io(CONFIG.serverUrl);
+
+            socket.on('connect', () => {
+                document.getElementById('serverStatus').textContent = 'Conectado';
+                document.getElementById('statusDot').classList.add('online');
+                document.getElementById('statusText').textContent = 'Online';
+                document.getElementById('statusIndicator').classList.add('online');
+                document.querySelector('.status-indicator .dot').style.background = '#826cff';
+                document.getElementById('statusIndicator').innerHTML = '<span class="dot"></span> ONLINE';
+                showToast('Conectado ao servidor!');
+            });
+
+            socket.on('disconnect', () => {
+                document.getElementById('serverStatus').textContent = 'Desconectado';
+                document.getElementById('statusDot').classList.remove('online');
+                document.getElementById('statusText').textContent = 'Offline';
+                document.getElementById('statusIndicator').classList.remove('online');
+                document.getElementById('statusIndicator').innerHTML = '<span class="dot"></span> OFFLINE';
+            });
+
+            socket.on('viewer-joined', (data) => {
+                document.getElementById('viewerCount').textContent = data.totalViewers;
+                addChatMessage('Sistema', `👤 Novo espectador entrou! (${data.totalViewers} online)`);
+            });
+
+            socket.on('viewer-left', (data) => {
+                document.getElementById('viewerCount').textContent = data.totalViewers;
+                addChatMessage('Sistema', `👤 Um espectador saiu. (${data.totalViewers} online)`);
+            });
+
+            socket.on('stream-ended', () => {
+                if (!isStreamer) {
+                    closeWatch();
+                    showToast('📡 A transmissão foi encerrada!');
+                }
+                if (isStreamer) {
+                    stopStream();
+                }
+            });
+
+            // WebRTC
+            socket.on('offer', handleOffer);
+            socket.on('answer', handleAnswer);
+            socket.on('ice-candidate', handleIceCandidate);
+
+            // Chat
+            socket.on('chat-message', (data) => {
+                addChatMessage(data.name, data.message);
+            });
+        }
+
+        // ============================================================
+        //  NAVEGAÇÃO
+        // ============================================================
+        function navigateTo(page) {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            document.getElementById(`page-${page}`).classList.add('active');
+
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.querySelector(`.nav-item[data-page="${page}"]`)?.classList.add('active');
+
+            if (window.innerWidth <= 768) {
+                toggleMenu();
+            }
+
+            if (page === 'rooms') {
+                loadRooms();
+            }
+        }
+
+        function toggleMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobileOverlay');
+            sidebar.classList.toggle('mobile-open');
+            overlay.classList.toggle('show');
+        }
+
+        function handleStreamNav() {
+            navigateTo('stream');
+        }
+
+        // ============================================================
+        //  STREAM
+        // ============================================================
+        async function startStream() {
+            try {
+                // Solicitar acesso à tela
+                localStream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { cursor: 'always' },
+                    audio: true
+                });
+
+                document.getElementById('localVideo').srcObject = localStream;
+                document.getElementById('noStreamPlaceholder').style.display = 'none';
+                document.getElementById('startStreamBtn').style.display = 'none';
+                document.getElementById('stopStreamBtn').style.display = 'flex';
+
+                const streamerName = userProfile.name || 'Streamer';
+                const fps = parseInt(document.getElementById('settingsFps').value) || 60;
+
+                // Criar sala no servidor
+                socket.emit('create-room', {
+                    password: '',
+                    streamerName: streamerName,
+                    fps: fps
+                }, (response) => {
+                    if (response.success) {
+                        currentRoom = response.roomId;
+                        isStreamer = true;
+                        document.getElementById('roomCodeDisplay').textContent = currentRoom;
+                        document.getElementById('streamTitle').textContent = `📍 ${currentRoom}`;
+                        document.getElementById('copyRoomBtn').style.display = 'flex';
+                        document.getElementById('streamerNameDisplay').textContent = streamerName;
+                        document.getElementById('fpsDisplay').textContent = `${fps} FPS`;
+                        addChatMessage('Sistema', `🎬 Transmissão iniciada! Sala: ${currentRoom}`);
+                        showToast(`✅ Sala criada: ${currentRoom}`);
+                        loadRooms();
+                    } else {
+                        showToast('❌ Erro ao criar sala');
+                    }
+                });
+
+            } catch (error) {
+                console.error('Erro ao iniciar stream:', error);
+                showToast('❌ Erro ao acessar a tela. Permissão negada.');
+            }
+        }
+
+        function stopStream() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+
+            if (currentRoom && isStreamer) {
+                socket.emit('stop-stream', { roomId: currentRoom });
+            }
+
+            document.getElementById('localVideo').srcObject = null;
+            document.getElementById('noStreamPlaceholder').style.display = 'flex';
+            document.getElementById('startStreamBtn').style.display = 'flex';
+            document.getElementById('stopStreamBtn').style.display = 'none';
+            document.getElementById('roomCodeDisplay').textContent = '---';
+            document.getElementById('copyRoomBtn').style.display = 'none';
+            document.getElementById('streamTitle').textContent = 'Transmitir';
+            document.getElementById('streamerNameDisplay').textContent = 'Seu Stream';
+            document.getElementById('viewerCount').textContent = '0';
+
+            isStreamer = false;
+            currentRoom = null;
+
+            loadRooms();
+            showToast('⏹️ Transmissão encerrada');
+        }
+
+        function copyRoomCode() {
+            const code = document.getElementById('roomCodeDisplay').textContent;
+            if (code && code !== '---') {
+                navigator.clipboard.writeText(code);
+                showToast('📋 Código copiado!');
+            }
+        }
+
+        // ============================================================
+        //  JOIN ROOM (Espectador)
+        // ============================================================
+        function joinRoom() {
+            const roomId = document.getElementById('joinRoomInput').value.trim().toUpperCase();
+            const password = document.getElementById('joinPasswordInput').value.trim();
+
+            if (!roomId) {
+                showToast('❌ Digite o código da sala');
+                return;
+            }
+
+            socket.emit('join-room', {
+                roomId: roomId,
+                password: password,
+                viewerName: userProfile.name
+            }, (response) => {
+                if (response.success) {
+                    currentRoom = roomId;
+                    isStreamer = false;
+                    document.getElementById('roomCodeDisplay').textContent = roomId;
+                    document.getElementById('streamTitle').textContent = `📺 Assistindo: ${roomId}`;
+                    document.getElementById('streamerNameDisplay').textContent = response.streamerName;
+                    document.getElementById('viewerCount').textContent = response.totalViewers;
+                    document.getElementById('startStreamBtn').style.display = 'none';
+                    document.getElementById('stopStreamBtn').style.display = 'none';
+                    document.getElementById('copyRoomBtn').style.display = 'none';
+                    document.getElementById('noStreamPlaceholder').style.display = 'flex';
+                    navigateTo('stream');
+                    addChatMessage('Sistema', `🔗 Conectado à sala ${roomId}`);
+                    showToast(`✅ Entrou na sala ${roomId}`);
+                    createPeerConnection(false);
+                } else {
+                    showToast(`❌ ${response.message}`);
+                }
+            });
+        }
+
+        // ============================================================
+        //  WEBRTC
+        // ============================================================
+        function createPeerConnection(isInitiator) {
+            const config = {
+                iceServers: CONFIG.iceServers
+            };
+
+            peerConnection = new RTCPeerConnection(config);
+
+            if (isStreamer && localStream) {
+                localStream.getTracks().forEach(track => {
+                    peerConnection.addTrack(track, localStream);
+                });
+            }
+
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    socket.emit('ice-candidate', {
+                        to: currentRoom,
+                        candidate: event.candidate
+                    });
+                }
+            };
+
+            peerConnection.ontrack = (event) => {
+                const remoteVideo = document.getElementById('remoteVideo');
+                remoteVideo.srcObject = event.streams[0];
+                document.getElementById('watchPlaceholder').style.display = 'none';
+                document.getElementById('watchOverlay').classList.add('active');
+            };
+
+            if (isInitiator && isStreamer) {
+                // Criar oferta
+                peerConnection.createOffer()
+                    .then(offer => peerConnection.setLocalDescription(offer))
+                    .then(() => {
+                        socket.emit('offer', {
+                            roomId: currentRoom,
+                            sdp: peerConnection.localDescription
+                        });
+                    });
+            }
+
+            return peerConnection;
+        }
+
+        function handleOffer(data) {
+            if (!peerConnection) {
+                createPeerConnection(false);
+            }
+            peerConnection.setRemoteDescription(new RTCSessionDescription(data.sdp))
+                .then(() => peerConnection.createAnswer())
+                .then(answer => peerConnection.setLocalDescription(answer))
+                .then(() => {
+                    socket.emit('answer', {
+                        to: data.from,
+                        sdp: peerConnection.localDescription
+                    });
+                });
+        }
+
+        function handleAnswer(data) {
+            if (peerConnection) {
+                peerConnection.setRemoteDescription(new RTCSessionDescription(data.sdp));
+            }
+        }
+
+        function handleIceCandidate(data) {
+            if (peerConnection) {
+                peerConnection.addIceCandidate(new RTCIceCandidate(data.candidate));
+            }
+        }
+
+        // ============================================================
+        //  CHAT
+        // ============================================================
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+
+            if (!message) return;
+            if (!currentRoom) {
+                showToast('❌ Entre em uma sala para conversar');
+                return;
+            }
+
+            socket.emit('chat-message', {
+                roomId: currentRoom,
+                name: userProfile.name,
+                message: message
+            });
+
+            addChatMessage(userProfile.name, message, true);
+            input.value = '';
+        }
+
+        function addChatMessage(name, message, self = false) {
+            const container = document.getElementById('chatMessages');
+
+            // Remover mensagem placeholder
+            const placeholder = container.querySelector('.msg .content .text:contains("Conecte-se")');
+            if (placeholder && container.children.length === 1) {
+                container.innerHTML = '';
+            }
+
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `msg${self ? ' self' : ''}`;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            if (userProfile.avatar && self) {
+                avatar.innerHTML = `<img src="${userProfile.avatar}" alt="Avatar">`;
+            } else {
+                avatar.textContent = name.charAt(0).toUpperCase() || '?';
+            }
+
+            const content = document.createElement('div');
+            content.className = 'content';
+
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'name';
+            nameDiv.textContent = name;
+
+            const textDiv = document.createElement('div');
+            textDiv.className = 'text';
+            textDiv.textContent = message;
+
+            content.appendChild(nameDiv);
+            content.appendChild(textDiv);
+
+            msgDiv.appendChild(avatar);
+            msgDiv.appendChild(content);
+
+            container.appendChild(msgDiv);
+            container.scrollTop = container.scrollHeight;
+
+            document.getElementById('chatCount').textContent = `${container.children.length} mensagens`;
+        }
+
+        // ============================================================
+        //  ROOMS
+        // ============================================================
+        function loadRooms() {
+            fetch(`${CONFIG.serverUrl}/api/rooms`)
+                .then(res => res.json())
+                .then(data => {
+                    const grid = document.getElementById('roomsGrid');
+                    const streamGrid = document.getElementById('streamsGrid');
+
+                    if (!data.rooms || data.rooms.length === 0) {
+                        const empty = `
+                            <div class="empty-state">
+                                <span class="icon">📡</span>
+                                <p>Nenhuma transmissão ativa no momento.</p>
+                            </div>
+                        `;
+                        grid.innerHTML = empty;
+                        streamGrid.innerHTML = empty;
+                        return;
+                    }
+
+                    const renderRooms = (rooms) => {
+                        return rooms.map(room => `
+                            <div class="stream-card" onclick="watchRoom('${room.id}')">
+                                <div class="preview">
+                                    🎥
+                                    <span class="live-badge">● AO VIVO</span>
+                                </div>
+                                <div class="info">
+                                    <div class="user">
+                                        <div class="avatar">${room.streamer.charAt(0).toUpperCase()}</div>
+                                        <h4>${room.streamer}</h4>
+                                    </div>
+                                    <p>👥 ${room.viewers} espectadores</p>
+                                    <button class="btn-primary" style="width:100%;margin-top:8px;">▶ Assistir</button>
+                                </div>
+                            </div>
+                        `).join('');
+                    };
+
+                    const html = renderRooms(data.rooms);
+                    grid.innerHTML = html;
+                    streamGrid.innerHTML = html;
+                })
+                .catch(err => {
+                    console.error('Erro ao carregar salas:', err);
+                });
+        }
+
+        function watchRoom(roomId) {
+            document.getElementById('joinRoomInput').value = roomId;
+            joinRoom();
+        }
+
+        // ============================================================
+        //  WATCH OVERLAY
+        // ============================================================
+        function closeWatch() {
+            document.getElementById('watchOverlay').classList.remove('active');
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            document.getElementById('remoteVideo').srcObject = null;
+            document.getElementById('watchPlaceholder').style.display = 'flex';
+        }
+
+        // ============================================================
+        //  SETTINGS
+        // ============================================================
+        function saveSettings() {
+            const name = document.getElementById('settingsName').value.trim() || 'Usuário';
+            userProfile.name = name;
+            localStorage.setItem('sickyzl_profile', JSON.stringify(userProfile));
+            updateProfileUI();
+            showToast('💾 Configurações salvas!');
+        }
+
+        // ============================================================
+        //  TOAST
+        // ============================================================
+        function showToast(message) {
+            const existing = document.querySelector('.toast-message');
+            if (existing) existing.remove();
+
+            const toast = document.createElement('div');
+            toast.className = 'toast-message';
+            toast.style.cssText = `
+                position: fixed;
+                bottom: 30px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: #1b1b28;
+                border: 1px solid #3a3a4a;
+                border-radius: 12px;
+                padding: 12px 24px;
+                color: #f5f5f7;
+                font-size: 13px;
+                font-weight: 500;
+                z-index: 99999;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+                backdrop-filter: blur(10px);
+                max-width: 90%;
+                text-align: center;
+                animation: fadeIn 0.3s ease;
+            `;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ============================================================
+        //  UPDATE UI
+        // ============================================================
+        function updateUI() {
+            updateProfileUI();
+        }
+
+        // ============================================================
+        //  INICIALIZAR
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', init);
+        window.toggleMenu = toggleMenu;
+        window.navigateTo = navigateTo;
+        window.handleStreamNav = handleStreamNav;
+        window.startStream = startStream;
+        window.stopStream = stopStream;
+        window.copyRoomCode = copyRoomCode;
+        window.joinRoom = joinRoom;
+        window.sendMessage = sendMessage;
+        window.watchRoom = watchRoom;
+        window.closeWatch = closeWatch;
+        window.openProfileModal = openProfileModal;
+        window.closeProfileModal = closeProfileModal;
+        window.saveProfile = saveProfile;
+        window.saveSettings = saveSettings;
+        window.uploadAvatar = uploadAvatar;
+        window.loadRooms = loadRooms;
+        window.addChatMessage = addChatMessage;
+        window.showToast = showToast;
+    </script>
+</body>
+</html>
